@@ -9,7 +9,7 @@ var NOTIFY_PROPERTY_KEY = 'NOTIFY_EMAIL';
 var SHEET_NAMES = { apply: '입학지원사전접수', consult: '1:1입학상담' };
 var HEADERS = [
   '접수일시', '접수번호', '신청구분', '성명', '소속·직위', '연락처',
-  '이메일', '관심영역', '문의사항', '재입학희망', '개인정보동의', '처리상태'
+  '이메일', '관심영역', '문의사항', '입학구분', '개인정보동의', '처리상태'
 ];
 var DUPLICATE_WINDOW_SECONDS = 60;
 var LOCK_WAIT_MS = 10000;
@@ -59,13 +59,17 @@ function typeLabel(type) {
   return type === 'consult' ? '1:1 입학 상담 신청' : '입학 지원 사전 접수';
 }
 
+function admissionLabel(reEnroll) {
+  return reEnroll === true ? '재입학' : '신규 입학';
+}
+
 function buildRow(record, timestamp) {
   return [
     timestamp, neutralizeFormula(record.passCode), typeLabel(record.type),
     neutralizeFormula(record.name), neutralizeFormula(record.org),
     neutralizeFormula(record.phone), neutralizeFormula(record.email),
     neutralizeFormula(record.interest), neutralizeFormula(record.note),
-    record.reEnroll ? 'Y' : 'N', 'Y', '접수'
+    admissionLabel(record.reEnroll), 'Y', '접수'
   ];
 }
 
@@ -77,7 +81,8 @@ function buildMailBody(record, timestamp) {
   return [
     '새 신청이 접수되었습니다.',
     '',
-    '구분: ' + typeLabel(record.type) + (record.reEnroll ? ' (재입학 희망)' : ''),
+    '구분: ' + typeLabel(record.type),
+    '입학구분: ' + admissionLabel(record.reEnroll),
     '접수번호: ' + record.passCode,
     '접수일시: ' + timestamp,
     '성명: ' + record.name,

@@ -166,8 +166,8 @@ function initNavigation(): void {
     closeMobileMenu();
     const target = document.getElementById('chapter-rsvp');
     if (precheckReEnroll) {
-      const reEnrollBox = document.getElementById('inputReEnroll') as HTMLInputElement | null;
-      if (reEnrollBox) reEnrollBox.checked = true;
+      const returningRadio = document.getElementById('inputAdmissionReturning') as HTMLInputElement | null;
+      if (returningRadio) returningRadio.checked = true;
     }
     target?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
@@ -386,12 +386,17 @@ function formatKoreanDateTime(date: Date): string {
   return `${y}.${m}.${d} ${hh}:${mm}`;
 }
 
+function admissionLabel(reEnroll: boolean): string {
+  return reEnroll ? '재입학' : '신규 입학';
+}
+
 function buildPassSummaryText(pass: ApplicationPass): string {
   const typeLabel = pass.type === 'apply' ? '입학 지원 사전 접수' : '1:1 입학 상담 신청';
   const lines = [
     '[고려대학교 교육대학원 제27기 미래교육 최고위과정(KU-FEMP)]',
     `접수번호: ${pass.passCode}`,
-    `신청구분: ${typeLabel}${pass.reEnroll ? ' (기존 수료생 재입학 희망)' : ''}`,
+    `신청구분: ${typeLabel}`,
+    `입학구분: ${admissionLabel(pass.reEnroll === true)}`,
     `성명: ${pass.name}`,
     `소속/직위: ${pass.org}`,
     `연락처: ${pass.phone}`,
@@ -442,7 +447,9 @@ function initRsvpPassForm(): void {
   const emailInput = document.getElementById('inputEmail') as HTMLInputElement | null;
   const interestSelect = document.getElementById('inputInterest') as HTMLSelectElement | null;
   const noteInput = document.getElementById('inputNote') as HTMLTextAreaElement | null;
-  const reEnrollInput = document.getElementById('inputReEnroll') as HTMLInputElement | null;
+  const admissionNewInput = document.getElementById('inputAdmissionNew') as HTMLInputElement | null;
+  const admissionReturningInput = document.getElementById('inputAdmissionReturning') as HTMLInputElement | null;
+  const passAdmissionEl = document.getElementById('passAdmissionDisplay');
   const consentInput = document.getElementById('inputConsent') as HTMLInputElement | null;
   const websiteInput = document.getElementById('inputWebsite') as HTMLInputElement | null;
   const submitBtn = form?.querySelector<HTMLButtonElement>('button[type="submit"]') ?? null;
@@ -497,9 +504,8 @@ function initRsvpPassForm(): void {
     const typeLabel = pass.type === 'apply' ? '입학 지원 사전 접수' : '1:1 입학 상담 신청';
 
     if (passCodeEl) passCodeEl.textContent = pass.passCode;
-    if (passTypeEl) {
-      passTypeEl.textContent = pass.reEnroll ? `${typeLabel} · 재입학 희망` : typeLabel;
-    }
+    if (passTypeEl) passTypeEl.textContent = typeLabel;
+    if (passAdmissionEl) passAdmissionEl.textContent = admissionLabel(pass.reEnroll === true);
     if (passNameEl) passNameEl.textContent = pass.name;
     if (passOrgEl) passOrgEl.textContent = pass.org;
     if (passContactEl) passContactEl.textContent = `${pass.phone} · ${pass.email}`;
@@ -553,7 +559,9 @@ function initRsvpPassForm(): void {
         if (emailInput) emailInput.value = saved.email;
         if (interestSelect) interestSelect.value = saved.interest;
         if (noteInput) noteInput.value = saved.note;
-        if (reEnrollInput) reEnrollInput.checked = Boolean(saved.reEnroll);
+        saved.reEnroll = saved.reEnroll === true;
+        if (admissionNewInput) admissionNewInput.checked = !saved.reEnroll;
+        if (admissionReturningInput) admissionReturningInput.checked = saved.reEnroll;
         setType(saved.type === 'consult' ? 'consult' : 'apply');
         renderPass(saved, false);
       }
@@ -570,7 +578,7 @@ function initRsvpPassForm(): void {
     const email = emailInput?.value.trim() ?? '';
     const interest = interestSelect?.value ?? '';
     const note = noteInput?.value.trim() ?? '';
-    const reEnroll = Boolean(reEnrollInput?.checked);
+    const reEnroll = admissionReturningInput?.checked === true;
 
     const errors: string[] = [];
     if (!name) errors.push('성명을 입력해 주세요.');

@@ -1965,6 +1965,48 @@ img {
   cursor: pointer;
 }
 
+.form-fieldset {
+  border: none;
+  margin: 4px 0 24px;
+  padding: 0;
+  min-width: 0;
+}
+
+.form-fieldset .form-label {
+  padding: 0;
+  margin-bottom: 8px;
+}
+
+.form-radio-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+}
+
+.form-radio-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  color: var(--ink);
+  cursor: pointer;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.form-radio-row input[type="radio"] {
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  accent-color: var(--crimson);
+  cursor: pointer;
+}
+
+.form-radio-row small {
+  font-size: 12px;
+  color: var(--ink-muted, var(--ink));
+}
+
 .form-error-msg {
   display: none;
   margin-bottom: 18px;

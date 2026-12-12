@@ -134,6 +134,18 @@ const tests = {
     assert.equal(body.includes("'"), false);
     assert.equal(subject.includes("'"), false);
   },
+  'admission type is stored as exactly one of two labels and mailed on its own line'() {
+    const env = createEnv();
+    post(env, valid);
+    post(env, { ...valid, reEnroll: true, email: 'other@example.com', passCode: 'KU-FEMP27-0002' });
+    const rows = env.sheets.get('입학지원사전접수').rows;
+    assert.equal(rows[0][9], '입학구분');
+    assert.equal(rows[1][9], '신규 입학');
+    assert.equal(rows[2][9], '재입학');
+    assert.ok(env.mails[0].body.includes('입학구분: 신규 입학'));
+    assert.ok(env.mails[1].body.includes('입학구분: 재입학'));
+    assert.equal(env.mails[1].body.includes('재입학 희망'), false);
+  },
   'both default recipients receive the mail when no property is set'() {
     const env = createEnv();
     post(env, valid);

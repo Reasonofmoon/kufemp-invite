@@ -851,10 +851,19 @@
                 <textarea id="inputNote" class="form-textarea" placeholder="궁금하신 모집 일정, 원서 접수 절차, 추천인 또는 상담 희망 시간대를 자유롭게 남겨주세요."></textarea>
               </div>
 
-              <label class="form-checkbox-row" for="inputReEnroll">
-                <input type="checkbox" id="inputReEnroll" />
-                <span>기존 고려대학교 교육대학원 교육경영 AMP 수료생으로 <strong>27기 재입학</strong>을 희망합니다.</span>
-              </label>
+              <fieldset class="form-fieldset">
+                <legend class="form-label">입학 구분 <span class="req">*</span></legend>
+                <div class="form-radio-group">
+                  <label class="form-radio-row" for="inputAdmissionNew">
+                    <input type="radio" id="inputAdmissionNew" name="admissionType" value="new" checked />
+                    <span>신규 입학</span>
+                  </label>
+                  <label class="form-radio-row" for="inputAdmissionReturning">
+                    <input type="radio" id="inputAdmissionReturning" name="admissionType" value="returning" />
+                    <span>재입학 <small>(기존 교육경영 AMP 수료생)</small></span>
+                  </label>
+                </div>
+              </fieldset>
 
               <div class="form-hp" aria-hidden="true">
                 <label for="inputWebsite">웹사이트</label>
@@ -897,6 +906,10 @@
                   <div>
                     <span class="pass-field-lbl">신청 구분</span>
                     <span class="pass-field-val" id="passTypeDisplay">입학 지원 사전 접수</span>
+                  </div>
+                  <div>
+                    <span class="pass-field-lbl">입학 구분</span>
+                    <span class="pass-field-val" id="passAdmissionDisplay">신규 입학</span>
                   </div>
                   <div>
                     <span class="pass-field-lbl">성명</span>
