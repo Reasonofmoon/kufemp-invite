@@ -10,7 +10,8 @@
     "build": "vite build",
     "preview": "vite preview",
     "prelint": "[ -d node_modules/.bin ] || bun install || npm install",
-    "lint": "tsc --noEmit"
+    "lint": "tsc --noEmit",
+    "test:gas": "node scripts/test-apps-script.mjs"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",
