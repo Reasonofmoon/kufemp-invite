@@ -2465,3 +2465,24 @@ img {
     display: block !important;
   }
 }
+
+/* Form consent & honeypot */
+.form-consent {
+  margin-bottom: 1rem;
+}
+
+.form-consent-terms {
+  margin: 0.5rem 0 0;
+  padding-left: 1.25rem;
+  font-size: 0.8rem;
+  line-height: 1.6;
+  opacity: 0.8;
+}
+
+.form-hp {
+  position: absolute;
+  left: -9999px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}

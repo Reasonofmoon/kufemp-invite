@@ -3,6 +3,8 @@
  * Interactive Editorial Monograph Controller
  */
 
+import { FORM_ENDPOINT } from './form-config';
+
 interface ApplicationPass {
   type: 'apply' | 'consult';
   name: string;
@@ -14,8 +16,10 @@ interface ApplicationPass {
   reEnroll: boolean;
   passCode: string;
   issuedAt: string;
+  submitted: boolean;
 }
 
+const SUBMIT_TIMEOUT_MS = 12000;
 const STORAGE_KEY = 'ku_femp_27_application_pass_v1';
 const ENTRANCE_TARGET_ISO = '2027-03-17T09:30:00+09:00'; // 2027년 3월 셋째 주 수요일 예정
 
@@ -401,6 +405,30 @@ function buildPassSummaryText(pass: ApplicationPass): string {
   return lines.join('\n');
 }
 
+interface SubmitResult {
+  ok: boolean;
+}
+
+async function postToEndpoint(pass: ApplicationPass, consent: boolean, website: string): Promise<SubmitResult> {
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), SUBMIT_TIMEOUT_MS);
+  try {
+    const res = await fetch(FORM_ENDPOINT, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ ...pass, consent, website }),
+      signal: controller.signal,
+    });
+    if (!res.ok) return { ok: false };
+    const json = (await res.json()) as { ok?: boolean };
+    return { ok: json.ok === true };
+  } catch {
+    return { ok: false };
+  } finally {
+    window.clearTimeout(timer);
+  }
+}
+
 function initRsvpPassForm(): void {
   const form = document.getElementById('rsvpForm') as HTMLFormElement | null;
   const passPanel = document.getElementById('rsvpPassPanel');
@@ -414,6 +442,9 @@ function initRsvpPassForm(): void {
   const interestSelect = document.getElementById('inputInterest') as HTMLSelectElement | null;
   const noteInput = document.getElementById('inputNote') as HTMLTextAreaElement | null;
   const reEnrollInput = document.getElementById('inputReEnroll') as HTMLInputElement | null;
+  const consentInput = document.getElementById('inputConsent') as HTMLInputElement | null;
+  const websiteInput = document.getElementById('inputWebsite') as HTMLInputElement | null;
+  const submitBtn = form?.querySelector<HTMLButtonElement>('button[type="submit"]') ?? null;
 
   const passCodeEl = document.getElementById('passCodeDisplay');
   const passTypeEl = document.getElementById('passTypeDisplay');
@@ -430,6 +461,12 @@ function initRsvpPassForm(): void {
   const editBtn = document.getElementById('passEditBtn');
 
   if (!form || !passPanel) return;
+
+  // Status line inside the pass panel (created here to keep markup changes inside the form)
+  const passStatusEl = document.createElement('div');
+  passStatusEl.className = 'form-error-msg';
+  passStatusEl.setAttribute('role', 'alert');
+  passPanel.insertBefore(passStatusEl, passPanel.firstChild);
 
   let selectedType: 'apply' | 'consult' = 'apply';
   let currentPass: ApplicationPass | null = null;
@@ -479,6 +516,14 @@ function initRsvpPassForm(): void {
       mailtoBtn.href = `mailto:edugrad@korea.ac.kr?subject=${subject}&body=${body}`;
     }
 
+    if (passStatusEl) {
+      const failed = FORM_ENDPOINT !== '' && !pass.submitted;
+      passStatusEl.textContent = failed
+        ? '온라인 전송에 실패했습니다. 아래 "행정실 이메일로 보내기" 버튼으로 직접 보내 주세요.'
+        : '';
+      passStatusEl.classList.toggle('visible', failed);
+    }
+
     form.style.display = 'none';
     passPanel.classList.add('visible');
   };
@@ -489,6 +534,7 @@ function initRsvpPassForm(): void {
     if (raw) {
       const saved = JSON.parse(raw) as ApplicationPass;
       if (saved && saved.passCode && saved.name) {
+        saved.submitted = saved.submitted === true;
         if (nameInput) nameInput.value = saved.name;
         if (orgInput) orgInput.value = saved.org;
         if (phoneInput) phoneInput.value = saved.phone;
@@ -504,7 +550,7 @@ function initRsvpPassForm(): void {
     // Ignore storage access errors
   }
 
-  form.addEventListener('submit', (e) => {
+  form.addEventListener('submit', async (e) => {
     e.preventDefault();
     const name = nameInput?.value.trim() ?? '';
     const org = orgInput?.value.trim() ?? '';
@@ -523,6 +569,7 @@ function initRsvpPassForm(): void {
     if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       errors.push('올바른 이메일 주소를 입력해 주세요.');
     }
+    if (!consentInput?.checked) errors.push('개인정보 수집·이용에 동의해 주세요.');
 
     if (errors.length > 0) {
       if (errorBox) {
@@ -545,16 +592,37 @@ function initRsvpPassForm(): void {
       reEnroll,
       passCode: currentPass?.passCode ?? generatePassCode(),
       issuedAt: formatKoreanDateTime(new Date()),
+      submitted: false,
     };
 
+    let issuedPass = newPass;
+    if (FORM_ENDPOINT) {
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.textContent = '접수 중...';
+      }
+      const result = await postToEndpoint(newPass, true, websiteInput?.value ?? '');
+      issuedPass = { ...newPass, submitted: result.ok };
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.textContent = '초대·접수 확인증 발급하기';
+      }
+    }
+
     try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(newPass));
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(issuedPass));
     } catch {
       // Ignore storage quota errors
     }
 
-    renderPass(newPass);
-    showToast('제27기 미래교육 최고위과정 초대·접수 확인증이 발급되었습니다.');
+    renderPass(issuedPass);
+    if (FORM_ENDPOINT && !issuedPass.submitted) {
+      showToast('전송에 실패했습니다. 행정실 이메일 버튼으로 직접 보내 주세요.');
+    } else if (FORM_ENDPOINT) {
+      showToast('신청이 접수되어 담당자에게 전달되었습니다.');
+    } else {
+      showToast('제27기 미래교육 최고위과정 초대·접수 확인증이 발급되었습니다.');
+    }
   });
 
   printBtn?.addEventListener('click', () => {
