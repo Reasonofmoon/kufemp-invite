@@ -464,6 +464,11 @@ function initRsvpPassForm(): void {
   if (!form || !passPanel) return;
 
   // Status line inside the pass panel (created here to keep markup changes inside the form)
+  const successBannerEl = document.getElementById('passSuccessBanner');
+  const guideNoteEl = document.getElementById('passGuideNote');
+  const defaultGuideText = guideNoteEl?.textContent ?? '';
+  const SUCCESS_GUIDE_TEXT =
+    '담당자가 입력하신 연락처로 안내드립니다. 이 확인증은 보관용입니다.';
   const passStatusEl = document.createElement('div');
   passStatusEl.className = 'form-error-msg';
   passStatusEl.setAttribute('role', 'alert');
@@ -518,12 +523,18 @@ function initRsvpPassForm(): void {
     }
 
     if (passStatusEl) {
-      const failed = showFailure && FORM_ENDPOINT !== '' && !pass.submitted;
+      const failed = showFailure && FORM_ENDPOINT.length > 0 && !pass.submitted;
       passStatusEl.textContent = failed
         ? '온라인 전송에 실패했습니다. 아래 "행정실 이메일로 보내기" 버튼으로 직접 보내 주세요.'
         : '';
       passStatusEl.classList.toggle('visible', failed);
     }
+
+    // Banner, guide text and mail button emphasis follow the saved submit result
+    const isSubmitted = pass.submitted === true;
+    if (successBannerEl) successBannerEl.hidden = !isSubmitted;
+    if (guideNoteEl) guideNoteEl.textContent = isSubmitted ? SUCCESS_GUIDE_TEXT : defaultGuideText;
+    if (mailtoBtn) mailtoBtn.className = isSubmitted ? 'btn-outline' : 'btn-primary';
 
     form.style.display = 'none';
     passPanel.classList.add('visible');

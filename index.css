@@ -2065,6 +2065,22 @@ img {
   color: var(--ink-muted);
 }
 
+.pass-success-banner {
+  margin-bottom: 16px;
+  padding: 12px 16px;
+  border: 1px solid var(--crimson);
+  background: var(--crimson-soft);
+  color: var(--crimson-deep);
+  font-size: 14px;
+  line-height: 1.6;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.pass-success-banner[hidden] {
+  display: none;
+}
+
 .pass-actions {
   display: flex;
   flex-wrap: wrap;
