@@ -9,6 +9,7 @@ function createEnv() {
   const sheets = new Map();
   const mails = [];
   const cache = new Map();
+  const cachePuts = [];
   const makeSheet = () => ({
     rows: [],
     getLastRow() { return this.rows.length; },
@@ -23,7 +24,7 @@ function createEnv() {
     console,
     SpreadsheetApp: { getActiveSpreadsheet: () => spreadsheet },
     MailApp: { sendEmail: (m) => mails.push(m), getRemainingDailyQuota: () => 100 },
-    CacheService: { getScriptCache: () => ({ get: (k) => cache.get(k) ?? null, put: (k, v) => cache.set(k, v) }) },
+    CacheService: { getScriptCache: () => ({ get: (k) => cache.get(k) ?? null, put: (k, v) => { cachePuts.push(k); cache.set(k, v); } }) },
     LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },
     PropertiesService: { getScriptProperties: () => ({ getProperty: () => null }) },
     Session: { getScriptTimeZone: () => 'Asia/Seoul' },
@@ -35,7 +36,7 @@ function createEnv() {
   };
   vm.createContext(sandbox);
   vm.runInContext(source, sandbox);
-  return { sandbox, sheets, mails };
+  return { sandbox, sheets, mails, cachePuts };
 }
 
 const valid = {
@@ -91,13 +92,52 @@ const tests = {
     assert.equal(row[3], `'=HYPERLINK("x")`);
     assert.equal(row[8], "'@cmd");
   },
-  'duplicate within 60 seconds is rejected'() {
+  'duplicate within 60 seconds returns ok with duplicate flag and stores nothing'() {
     const env = createEnv();
     assert.equal(post(env, valid).ok, true);
     const second = post(env, valid);
-    assert.equal(second.ok, false);
-    assert.equal(second.error, 'duplicate');
+    assert.equal(second.ok, true);
+    assert.equal(second.duplicate, true);
     assert.equal(env.sheets.get('입학지원사전접수').rows.length, 2);
+    assert.equal(env.mails.length, 1);
+  },
+  'save failure does not write the duplicate cache so an immediate retry succeeds'() {
+    const env = createEnv();
+    env.sandbox.LockService = {
+      getScriptLock: () => ({ waitLock() { throw new Error('lock timeout'); }, releaseLock() {} }),
+    };
+    assert.throws(() => post(env, valid));
+    assert.equal(env.cachePuts.length, 0);
+    env.sandbox.LockService = { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) };
+    const retry = post(env, valid);
+    assert.equal(retry.ok, true);
+    assert.equal(retry.duplicate, undefined);
+    assert.equal(env.sheets.get('입학지원사전접수').rows.length, 2);
+  },
+  'appendRow exception does not write the duplicate cache'() {
+    const env = createEnv();
+    const sheet = env.sandbox.SpreadsheetApp.getActiveSpreadsheet().insertSheet('입학지원사전접수');
+    sheet.appendRow(['h']);
+    sheet.appendRow = () => { throw new Error('sheet down'); };
+    assert.throws(() => post(env, valid));
+    assert.equal(env.cachePuts.length, 0);
+  },
+  'mail text keeps original values while sheet cells get the apostrophe'() {
+    const env = createEnv();
+    post(env, { ...valid, name: '=SUM(1)', note: '+82 문의' });
+    const row = env.sheets.get('입학지원사전접수').rows[1];
+    assert.equal(row[3], "'=SUM(1)");
+    assert.equal(row[8], "'+82 문의");
+    const { subject, body } = env.mails[0];
+    assert.ok(body.includes('성명: =SUM(1)'));
+    assert.ok(body.includes('문의사항: +82 문의'));
+    assert.equal(body.includes("'"), false);
+    assert.equal(subject.includes("'"), false);
+  },
+  'both default recipients receive the mail when no property is set'() {
+    const env = createEnv();
+    post(env, valid);
+    assert.deepEqual(env.mails[0].to.split(',').sort(), ['jinsimcj@gmail.com', 'soundfury37@gmail.com']);
   },
   'mail failure keeps the row and reports mailed false'() {
     const env = createEnv();

@@ -21,9 +21,12 @@ var EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 function sanitizeCell(value, maxLen) {
   var text = String(value === undefined || value === null ? '' : value).trim();
   if (text.length > maxLen) text = text.slice(0, maxLen);
-  // Neutralise spreadsheet formula injection
-  if (/^[=+\-@\t\r]/.test(text)) text = "'" + text;
   return text;
+}
+
+/** Neutralise spreadsheet formula injection. Apply to sheet cells only (not mail text). */
+function neutralizeFormula(text) {
+  return /^[=+\-@\t\r]/.test(text) ? "'" + text : text;
 }
 
 function validatePayload(data) {
@@ -58,8 +61,10 @@ function typeLabel(type) {
 
 function buildRow(record, timestamp) {
   return [
-    timestamp, record.passCode, typeLabel(record.type), record.name, record.org,
-    record.phone, record.email, record.interest, record.note,
+    timestamp, neutralizeFormula(record.passCode), typeLabel(record.type),
+    neutralizeFormula(record.name), neutralizeFormula(record.org),
+    neutralizeFormula(record.phone), neutralizeFormula(record.email),
+    neutralizeFormula(record.interest), neutralizeFormula(record.note),
     record.reEnroll ? 'Y' : 'N', 'Y', '접수'
   ];
 }
@@ -116,9 +121,13 @@ function jsonResponse(obj) {
 function isDuplicate(record) {
   var cache = CacheService.getScriptCache();
   var key = 'dup:' + record.type + ':' + record.email.toLowerCase();
-  if (cache.get(key)) return true;
-  cache.put(key, '1', DUPLICATE_WINDOW_SECONDS);
-  return false;
+  return Boolean(cache.get(key));
+}
+
+/** Record a submission in the cache. Call only after the row was saved to the sheet. */
+function markSubmitted(record) {
+  var key = 'dup:' + record.type + ':' + record.email.toLowerCase();
+  CacheService.getScriptCache().put(key, '1', DUPLICATE_WINDOW_SECONDS);
 }
 
 function sendNotification(record, timestamp) {
@@ -147,7 +156,7 @@ function doPost(e) {
   if (!check.ok) return jsonResponse({ ok: false, error: check.error });
 
   var record = normalizePayload(data);
-  if (isDuplicate(record)) return jsonResponse({ ok: false, error: 'duplicate' });
+  if (isDuplicate(record)) return jsonResponse({ ok: true, duplicate: true });
 
   var timestamp = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd HH:mm:ss');
   var lock = LockService.getScriptLock();
@@ -155,6 +164,7 @@ function doPost(e) {
   try {
     var sheet = getOrCreateSheet(SpreadsheetApp.getActiveSpreadsheet(), SHEET_NAMES[record.type]);
     sheet.appendRow(buildRow(record, timestamp));
+    markSubmitted(record);
   } finally {
     lock.releaseLock();
   }
