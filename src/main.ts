@@ -407,6 +407,7 @@ function buildPassSummaryText(pass: ApplicationPass): string {
 
 interface SubmitResult {
   ok: boolean;
+  duplicate: boolean;
 }
 
 async function postToEndpoint(pass: ApplicationPass, consent: boolean, website: string): Promise<SubmitResult> {
@@ -419,11 +420,11 @@ async function postToEndpoint(pass: ApplicationPass, consent: boolean, website: 
       body: JSON.stringify({ ...pass, consent, website }),
       signal: controller.signal,
     });
-    if (!res.ok) return { ok: false };
-    const json = (await res.json()) as { ok?: boolean };
-    return { ok: json.ok === true };
+    if (!res.ok) return { ok: false, duplicate: false };
+    const json = (await res.json()) as { ok?: boolean; duplicate?: boolean };
+    return { ok: json.ok === true, duplicate: json.ok === true && json.duplicate === true };
   } catch {
-    return { ok: false };
+    return { ok: false, duplicate: false };
   } finally {
     window.clearTimeout(timer);
   }
@@ -486,7 +487,7 @@ function initRsvpPassForm(): void {
     });
   });
 
-  const renderPass = (pass: ApplicationPass): void => {
+  const renderPass = (pass: ApplicationPass, showFailure: boolean): void => {
     currentPass = pass;
     const typeLabel = pass.type === 'apply' ? '입학 지원 사전 접수' : '1:1 입학 상담 신청';
 
@@ -517,7 +518,7 @@ function initRsvpPassForm(): void {
     }
 
     if (passStatusEl) {
-      const failed = FORM_ENDPOINT !== '' && !pass.submitted;
+      const failed = showFailure && FORM_ENDPOINT !== '' && !pass.submitted;
       passStatusEl.textContent = failed
         ? '온라인 전송에 실패했습니다. 아래 "행정실 이메일로 보내기" 버튼으로 직접 보내 주세요.'
         : '';
@@ -543,7 +544,7 @@ function initRsvpPassForm(): void {
         if (noteInput) noteInput.value = saved.note;
         if (reEnrollInput) reEnrollInput.checked = Boolean(saved.reEnroll);
         setType(saved.type === 'consult' ? 'consult' : 'apply');
-        renderPass(saved);
+        renderPass(saved, false);
       }
     }
   } catch {
@@ -596,6 +597,7 @@ function initRsvpPassForm(): void {
     };
 
     let issuedPass = newPass;
+    let isDuplicate = false;
     if (FORM_ENDPOINT) {
       if (submitBtn) {
         submitBtn.disabled = true;
@@ -603,6 +605,7 @@ function initRsvpPassForm(): void {
       }
       const result = await postToEndpoint(newPass, true, websiteInput?.value ?? '');
       issuedPass = { ...newPass, submitted: result.ok };
+      isDuplicate = result.duplicate;
       if (submitBtn) {
         submitBtn.disabled = false;
         submitBtn.textContent = '초대·접수 확인증 발급하기';
@@ -615,9 +618,11 @@ function initRsvpPassForm(): void {
       // Ignore storage quota errors
     }
 
-    renderPass(issuedPass);
+    renderPass(issuedPass, true);
     if (FORM_ENDPOINT && !issuedPass.submitted) {
       showToast('전송에 실패했습니다. 행정실 이메일 버튼으로 직접 보내 주세요.');
+    } else if (isDuplicate) {
+      showToast('이미 접수되었습니다. 담당자에게 전달된 신청입니다.');
     } else if (FORM_ENDPOINT) {
       showToast('신청이 접수되어 담당자에게 전달되었습니다.');
     } else {
